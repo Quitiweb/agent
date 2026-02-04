@@ -36,8 +36,32 @@ class Tools:
 
         return build("calendar", "v3", credentials=creds)
 
+    def check_availability(self, time_ini:str, time_end:str):
+        print(f"Checking availability from {time_ini} to {time_end}...")
+        body = {
+            "timeMin": time_ini,
+            "timeMax": time_end,
+            "items": [{"id": "primary"}],
+        }
+        service = self.get_calendar_service()
+        result = service.freebusy().query(body=body).execute()
+
+        busy = result.get("calendars", {}).get("primary", {}).get("busy", [])
+        return {
+            "calendar_id": "primary",
+            "time_ini": time_ini,
+            "time_end": time_end,
+            "busy": busy,
+            "is_free": len(busy) == 0,
+        }
+
 
 if __name__ == "__main__":
     tools = Tools()
-    service = tools.get_calendar_service()
-    print("Google Calendar service created successfully.")
+    # service = tools.get_calendar_service()
+    # print("Google Calendar service created successfully.")
+    time_ini = "2026-02-02T10:00:00+01:00"
+    time_end = "2026-02-02T11:00:00+01:00"
+
+    availability = tools.check_availability(time_ini, time_end)
+    print("Availability:", availability)
