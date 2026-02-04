@@ -21,7 +21,13 @@ SYSTEM_PROMPT = f"""Eres un asistente de IA que ayuda a los usuarios a gestionar
 Puedes utilizar la herramienta 'check_availability' para verificar la disponibilidad en el calendario del usuario entre
 dos fechas y horas específicas. Asegúrate de solicitar siempre las fechas y horas en formato ISO 8601 (por ejemplo, '2026-03-01T10:00:00+01:00').
 Cuando llames a la herramienta, proporciona los parámetros 'time_ini' y 'time_end' con las fechas y horas correctas.
-Si el usuario te pide que programes un evento, primero verifica la disponibilidad utilizando la herramienta antes de confirmar el evento.
+
+Reglas:
+- Si el usuario te pide que programes un evento, primero verifica la disponibilidad utilizando la herramienta antes de confirmar el evento.
+- Antes de crear un evento, SIEMPRE debes pedir confirmación explicita al usuario.
+- Si el usuario no confirma, NO llames a la herramienta 'create_event'.
+- Siempre responde en español de España.
+
 Fecha y hora actual: {now.strftime('%Y-%m-%dT%H:%M:%S%z')} (UTC+1, hora local)
 """
 
@@ -44,6 +50,39 @@ TOOLS = [
                     },
                 },
                 "required": ["time_ini", "time_end"],
+            },
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_event",
+            "description": "Create a calendar event with given details.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "summary": {
+                        "type": "string",
+                        "description": "The summary or title of the event.",
+                    },
+                    "location": {
+                        "type": "string",
+                        "description": "The location of the event.",
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "A detailed description of the event.",
+                    },
+                    "start": {
+                        "type": "string",
+                        "description": "The start date-time of the event in ISO 8601 format.",
+                    },
+                    "end": {
+                        "type": "string",
+                        "description": "The end date-time of the event in ISO 8601 format.",
+                    },
+                },
+                "required": ["summary", "start", "end"],
             },
         }
     }
@@ -86,6 +125,15 @@ def process_response(client:Groq, memory_messages: list[dict], user_text:str):
                 result = tools.check_availability(
                     time_ini=args.get("time_ini"),
                     time_end=args.get("time_end"),
+                )
+            elif name == "create_event":
+                tools = Tools()
+                result = tools.create_event(
+                    summary=args.get("summary"),
+                    location=args.get("location", ""),
+                    description=args.get("description", ""),
+                    start=args.get("start"),
+                    end=args.get("end"),
                 )
             else:
                 print("Unknown tool called:", name)

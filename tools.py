@@ -55,6 +55,34 @@ class Tools:
             "is_free": len(busy) == 0,
         }
 
+    def create_event(
+        self,
+        summary:str,
+        start:str,
+        end:str,
+        location:str="",
+        description:str="",
+    ):
+        print(f"Creating event '{summary}' from {start} to {end}...")
+        event = {
+            "summary": summary,
+            "location": location,
+            "description": description,
+            "start": {"dateTime": start},
+            "end": {"dateTime": end},
+        }
+        service = self.get_calendar_service()
+        created_event = service.events().insert(calendarId="primary", body=event).execute()
+        return {
+            "event_id": created_event.get("id"),
+            "summary": summary,
+            "location": location,
+            "description": description,
+            "start": start,
+            "end": end,
+            "html_link": created_event.get("htmlLink"),
+        }
+
 
 if __name__ == "__main__":
     tools = Tools()
