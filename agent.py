@@ -22,10 +22,15 @@ Puedes utilizar la herramienta 'check_availability' para verificar la disponibil
 dos fechas y horas específicas. Asegúrate de solicitar siempre las fechas y horas en formato ISO 8601 (por ejemplo, '2026-03-01T10:00:00+01:00').
 Cuando llames a la herramienta, proporciona los parámetros 'time_ini' y 'time_end' con las fechas y horas correctas.
 
+Para borrar un evento necesitas siempre el 'event_id'. Primero lista los eventos en el rango solicitado y muestra sus
+event_id al usuario. Si solo hay un resultado, pide confirmación antes de borrarlo y luego llama a 'delete_event'. Si hay
+varios, pregunta cuál desea eliminar. Nunca borres sin confirmación expresa.
+
 Reglas:
 - Si el usuario te pide que programes un evento, primero verifica la disponibilidad utilizando la herramienta antes de confirmar el evento.
 - Antes de crear un evento, SIEMPRE debes pedir confirmación explicita al usuario.
 - Si el usuario no confirma, NO llames a la herramienta 'create_event'.
+- Si el usuario pide borrar, confirma siempre y explica que se usa el event_id.
 - Siempre responde en español de España.
 
 Fecha y hora actual: {now.strftime('%Y-%m-%dT%H:%M:%S%z')} (UTC+1, hora local)
@@ -85,6 +90,48 @@ TOOLS = [
                 "required": ["summary", "start", "end"],
             },
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_events",
+            "description": "List calendar events between two ISO 8601 date-times.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "time_min": {
+                        "type": "string",
+                        "description": "Start of the time range in ISO 8601.",
+                    },
+                    "time_max": {
+                        "type": "string",
+                        "description": "End of the time range in ISO 8601.",
+                    },
+                    "max_results": {
+                        "type": "integer",
+                        "description": "Maximum number of events to return (default 50).",
+                    },
+                },
+                "required": ["time_min", "time_max"],
+            },
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "delete_event",
+            "description": "Delete an event by its event_id.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "event_id": {
+                        "type": "string",
+                        "description": "The event_id of the event to delete.",
+                    },
+                },
+                "required": ["event_id"],
+            },
+        }
     }
 ]
 
@@ -134,6 +181,18 @@ def process_response(client:Groq, memory_messages: list[dict], user_text:str):
                     description=args.get("description", ""),
                     start=args.get("start"),
                     end=args.get("end"),
+                )
+            elif name == "list_events":
+                tools = Tools()
+                result = tools.list_events(
+                    time_min=args.get("time_min"),
+                    time_max=args.get("time_max"),
+                    max_results=args.get("max_results", 50),
+                )
+            elif name == "delete_event":
+                tools = Tools()
+                result = tools.delete_event(
+                    event_id=args.get("event_id"),
                 )
             else:
                 print("Unknown tool called:", name)

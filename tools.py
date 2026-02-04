@@ -83,6 +83,51 @@ class Tools:
             "html_link": created_event.get("htmlLink"),
         }
 
+    def list_events(
+        self,
+        time_min:str,
+        time_max:str,
+        max_results:int=50,
+    ):
+        print(f"Listing events from {time_min} to {time_max} (max {max_results})...")
+        service = self.get_calendar_service()
+        events_result = (
+            service.events()
+            .list(
+                calendarId="primary",
+                timeMin=time_min,
+                timeMax=time_max,
+                singleEvents=True,
+                maxResults=max_results,
+                orderBy="startTime",
+            )
+            .execute()
+        )
+        events = events_result.get("items", [])
+        simplified = []
+        for ev in events:
+            simplified.append({
+                "event_id": ev.get("id"),
+                "summary": ev.get("summary", ""),
+                "description": ev.get("description", ""),
+                "location": ev.get("location", ""),
+                "start": ev.get("start", {}).get("dateTime"),
+                "end": ev.get("end", {}).get("dateTime"),
+                "html_link": ev.get("htmlLink"),
+            })
+        return {
+            "calendar_id": "primary",
+            "time_min": time_min,
+            "time_max": time_max,
+            "events": simplified,
+        }
+
+    def delete_event(self, event_id:str):
+        print(f"Deleting event {event_id}...")
+        service = self.get_calendar_service()
+        service.events().delete(calendarId="primary", eventId=event_id).execute()
+        return {"deleted": True, "event_id": event_id}
+
 
 if __name__ == "__main__":
     tools = Tools()
