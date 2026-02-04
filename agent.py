@@ -1,8 +1,10 @@
 import json
 import os
 
+from datetime import datetime
 from dotenv import load_dotenv
 from groq import Groq
+from zoneinfo import ZoneInfo
 
 from simple_memory import SimpleMemory
 from tools import Tools
@@ -14,6 +16,15 @@ MEM_MAX_MESSAGES = 10
 api_key = os.environ.get("GROQ_API_KEY")
 client = Groq(api_key=api_key)
 memory = SimpleMemory(max_messages=MEM_MAX_MESSAGES)
+now = datetime.now(ZoneInfo("Europe/Madrid"))
+SYSTEM_PROMPT = f"""Eres un asistente de IA que ayuda a los usuarios a gestionar su calendario de Google.
+Puedes utilizar la herramienta 'check_availability' para verificar la disponibilidad en el calendario del usuario entre
+dos fechas y horas específicas. Asegúrate de solicitar siempre las fechas y horas en formato ISO 8601 (por ejemplo, '2026-03-01T10:00:00+01:00').
+Cuando llames a la herramienta, proporciona los parámetros 'time_ini' y 'time_end' con las fechas y horas correctas.
+Si el usuario te pide que programes un evento, primero verifica la disponibilidad utilizando la herramienta antes de confirmar el evento.
+Fecha y hora actual: {now.strftime('%Y-%m-%dT%H:%M:%S%z')} (UTC+1, hora local)
+"""
+
 TOOLS = [
     {
         "type": "function",
@@ -25,11 +36,11 @@ TOOLS = [
                 "properties": {
                     "time_ini": {
                         "type": "string",
-                        "description": "The start date-time in ISO 8601 format (e.g., '2024-07-01T10:00:00+01:00').",
+                        "description": "The start date-time in ISO 8601 format (e.g., '2026-03-01T10:00:00+01:00').",
                     },
                     "time_end": {
                         "type": "string",
-                        "description": "The end date-time in ISO 8601 format (e.g., '2024-07-01T11:00:00+01:00').",
+                        "description": "The end date-time in ISO 8601 format (e.g., '2026-03-01T11:00:00+01:00').",
                     },
                 },
                 "required": ["time_ini", "time_end"],
@@ -41,7 +52,8 @@ TOOLS = [
 print("Agente de IA")
 
 def process_response(client:Groq, memory_messages: list[dict], user_text:str):
-    messages = memory_messages.copy()
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages.extend(memory_messages)
     messages.append(
         {"role": "user", "content": user_text},
     )
